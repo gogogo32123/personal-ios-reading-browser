@@ -82,3 +82,10 @@ jobs:
           if failed:
               raise SystemExit("Phase 0 runtime checks failed or missing: " + ", ".join(failed))
           PY
+      - name: Upload iOS simulator prototype
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReadingBrowser-iOS-Simulator
+          path: ${{ runner.temp }}/Phase0Products/Debug-iphonesimulator/ReadingBrowser.app
+          if-no-files-found: error
+          retention-days: 14

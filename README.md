@@ -4,7 +4,7 @@ An incremental native SwiftUI and WKWebView project. The Phase 0 prototype bundl
 
 ## Build
 
-Open `ReadingBrowser.xcodeproj` in Xcode and select the `ReadingBrowser` scheme to build and run in an iOS Simulator. GitHub Actions builds the app and UI test bundle, then runs the Phase 0 app-level checks on pushes to `main`, pull requests, and manual dispatch. See the feasibility report for test coverage and limitations.
+Open `ReadingBrowser.xcodeproj` in Xcode and select the `ReadingBrowser` scheme to build and run in an iOS Simulator. GitHub Actions builds the app and UI test bundle, runs the Phase 0 app-level checks, then publishes the simulator `.app` as a 14-day Actions artifact on pushes to `main`, pull requests, and manual dispatch. Download it from the workflow run's **Artifacts** section. See the feasibility report for test coverage and limitations.
 
 ## Upstream and licensing
 
