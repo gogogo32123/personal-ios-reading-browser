@@ -17,6 +17,8 @@ jobs:
         include:
           - runner: macos-15-intel
             xcode: /Applications/Xcode_16.4.app/Contents/Developer
+          - runner: macos-15
+            xcode: /Applications/Xcode_16.4.app/Contents/Developer
           - runner: macos-26-intel
             xcode: /Applications/Xcode_26.5.app/Contents/Developer
     runs-on: ${{ matrix.runner }}
@@ -33,7 +35,7 @@ jobs:
       - name: Build iOS simulator app
         run: >-
           xcodebuild -project ReadingBrowser.xcodeproj
-          -scheme ReadingBrowser
+          -target ReadingBrowser
           -sdk iphonesimulator
           -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO build
