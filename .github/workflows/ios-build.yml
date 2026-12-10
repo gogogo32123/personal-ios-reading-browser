@@ -27,18 +27,18 @@ jobs:
           xcodebuild -project ReadingBrowser.xcodeproj
           -target ReadingBrowser
           -configuration Debug
-          -derivedDataPath "$RUNNER_TEMP/Phase0Derived"
           -sdk iphonesimulator
           -destination 'generic/platform=iOS Simulator'
+          SYMROOT="$RUNNER_TEMP/Phase0Products"
           CODE_SIGNING_ALLOWED=NO build
       - name: Build Phase 0 UI test bundle
         run: |
           xcodebuild -project ReadingBrowser.xcodeproj \
             -target ReadingBrowserUITests \
             -configuration Debug \
-            -derivedDataPath "$RUNNER_TEMP/Phase0Derived" \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
+            SYMROOT="$RUNNER_TEMP/Phase0Products" \
             CODE_SIGNING_ALLOWED=NO build
       - name: Run Phase 0 app-level simulator checks
         run: |
@@ -46,7 +46,7 @@ jobs:
           test -n "$DEVICE_ID"
           xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
-          APP_PATH="$RUNNER_TEMP/Phase0Derived/Build/Products/Debug-iphonesimulator/ReadingBrowser.app"
+          APP_PATH="$RUNNER_TEMP/Phase0Products/Debug-iphonesimulator/ReadingBrowser.app"
           test -d "$APP_PATH"
           codesign --force --deep --sign - "$APP_PATH"
           xcrun simctl install "$DEVICE_ID" "$APP_PATH"
