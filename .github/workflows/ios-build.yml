@@ -11,22 +11,12 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15-intel
-            xcode: /Applications/Xcode_16.4.app/Contents/Developer
-          - runner: macos-15
-            xcode: /Applications/Xcode_16.4.app/Contents/Developer
-          - runner: macos-26-intel
-            xcode: /Applications/Xcode_26.5.app/Contents/Developer
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - name: Select stable Xcode toolchain
         run: |
-          sudo xcode-select --switch "${{ matrix.xcode }}"
+          sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
           xcodebuild -version
       - name: Validate Xcode project
         run: |

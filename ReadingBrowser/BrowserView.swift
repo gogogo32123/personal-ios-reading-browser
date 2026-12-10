@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 
 @MainActor
-final class BrowserModel: ObservableObject, WKNavigationDelegate {
+final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var address = "https://example.com"
     @Published var status = "Ready · persistent website store"
     @Published var filterStatus = "BPC filter: compiling supported cosmetic subset"
@@ -27,6 +27,7 @@ final class BrowserModel: ObservableObject, WKNavigationDelegate {
             forMainFrameOnly: true
         ))
         webView = WKWebView(frame: .zero, configuration: Self.configuration(store: store, controller: contentController))
+        super.init()
         webView.navigationDelegate = self
         if !ProcessInfo.processInfo.arguments.contains("--phase0-fixture") {
             loadAddress()
