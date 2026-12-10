@@ -11,13 +11,17 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Select stable Xcode toolchain
         run: |
-          sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
+          sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
           xcodebuild -version
+      - name: Validate Xcode project
+        run: |
+          plutil -lint ReadingBrowser.xcodeproj/project.pbxproj
+          xcodebuild -list -project ReadingBrowser.xcodeproj
       - name: Build iOS simulator app
         run: >-
           xcodebuild -project ReadingBrowser.xcodeproj
