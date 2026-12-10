@@ -203,13 +203,17 @@ private struct BPCFilterCompiler {
         var skipped = 0
         for rawLine in source.components(separatedBy: .newlines) {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let separator = line.range(of: "##") else { continue }
+            guard !line.isEmpty, !line.hasPrefix("!") else { continue }
+            guard let separator = line.range(of: "##") else { skipped += 1; continue }
             let domainText = String(line[..<separator.lowerBound])
             let selector = String(line[separator.upperBound...]).trimmingCharacters(in: .whitespaces)
-            guard !selector.isEmpty, !selector.hasPrefix("+js("), !selector.contains(":style(")
-                    , !selector.contains(":remove(") else { skipped += 1; continue }
+            guard !selector.isEmpty, !selector.hasPrefix("+js("), !selector.contains(":") else { skipped += 1; continue }
             let domains = domainText.split(separator: ",").map(String.init)
-            guard !domains.isEmpty, domains.allSatisfy({ !$0.isEmpty && !$0.hasPrefix("~") && !$0.contains("*") }) else { skipped += 1; continue }
+            let validDomain = try! NSRegularExpression(pattern: "^[A-Za-z0-9.-]+$")
+            guard !domains.isEmpty, domains.allSatisfy({ domain in
+                let range = NSRange(domain.startIndex..<domain.endIndex, in: domain)
+                return validDomain.firstMatch(in: domain, range: range) != nil
+            }) else { skipped += 1; continue }
             let trigger: [String: Any] = ["url-filter": ".*", "if-domain": domains.map { "*\($0)" }]
             rules.append(["trigger": trigger, "action": ["type": "css-display-none", "selector": selector]])
         }
