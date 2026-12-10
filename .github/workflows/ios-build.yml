@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Select stable Xcode toolchain
@@ -117,7 +117,7 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
-    runs-on: macos-26-intel
+    runs-on: macos-26
     permissions:
       contents: write
     steps:
