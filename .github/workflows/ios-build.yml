@@ -3,6 +3,7 @@ name: iOS build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -89,3 +90,38 @@ jobs:
           path: ${{ runner.temp }}/Phase0Products/Debug-iphonesimulator/ReadingBrowser.app
           if-no-files-found: error
           retention-days: 14
+      - name: Package simulator preview
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          APP_PATH="$RUNNER_TEMP/Phase0Products/Debug-iphonesimulator/ReadingBrowser.app"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/ReadingBrowser-iOS-Simulator.zip"
+      - name: Upload simulator preview package
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReadingBrowser-iOS-Simulator-Zip
+          path: ${{ runner.temp }}/ReadingBrowser-iOS-Simulator.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: macos-26-intel
+    permissions:
+      contents: write
+    steps:
+      - name: Download simulator preview package
+        uses: actions/download-artifact@v4
+        with:
+          name: ReadingBrowser-iOS-Simulator-Zip
+          path: ${{ runner.temp }}/release-assets
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/release-assets/ReadingBrowser-iOS-Simulator.zip" \
+            --title "Personal Reading Browser $GITHUB_REF_NAME (Simulator Preview)" \
+            --prerelease \
+            --notes "Phase 0 feasibility preview. Includes an unsigned iOS Simulator app for synthetic fixture checks; it is not installable on iPhone or iPad. No publisher-specific compatibility is claimed."
