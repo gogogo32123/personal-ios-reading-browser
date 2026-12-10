@@ -1,10 +1,10 @@
 # Personal Reading Browser
 
-An incremental native SwiftUI and WKWebView project. The current build is a Phase 0 feasibility harness: it bundles upstream BPC filters and an English userscript, compiles a conservative static cosmetic-filter subset, runs the script against a synthetic local fixture, and probes cookie persistence and reader extraction. It is not a full browser and does not claim publisher-specific BPC fixes work. The Phase 0 gate remains open pending hosted simulator results and a representative authorized-site check.
+An incremental native SwiftUI and WKWebView project. The current build is a Phase 0 feasibility harness: it bundles upstream BPC filters and an English userscript, compiles a conservative static cosmetic-filter subset, runs the script against a synthetic local fixture, and probes cookie persistence and reader extraction. It is not a full browser and does not claim publisher-specific BPC fixes work. The app and UI test bundle compile on GitHub Actions' free macOS runner. Xcode 26.5 currently crashes before executing UI tests, so runtime behavior and the Phase 0 gate remain unverified.
 
 ## Build
 
-Open `ReadingBrowser.xcodeproj` in Xcode, select the `ReadingBrowser` scheme and an iOS Simulator, then build or run its UI tests. GitHub Actions builds and tests the simulator target on pushes to `main`, pull requests, and manual dispatch.
+Open `ReadingBrowser.xcodeproj` in Xcode and select the `ReadingBrowser` scheme to build and run in an iOS Simulator. GitHub Actions builds the app and UI test bundle on pushes to `main`, pull requests, and manual dispatch. The current Xcode 26.5 runner crashes before launching UI tests; see the feasibility report.
 
 ## Upstream and licensing
 

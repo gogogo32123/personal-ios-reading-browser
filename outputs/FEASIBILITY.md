@@ -1,6 +1,6 @@
 # Phase 0 — WKWebView and BPC feasibility
 
-**Current state: prototype harness implemented; hosted simulator results are pending.** The app now packages an unchanged BPC filter-list snapshot and its English userscript plus required helper. It exercises them on a local fixture, not on publisher pages. The Phase 0 gate remains **not passed** until the CI simulator tests finish and representative BPC behavior beyond script parsing/evaluation is demonstrated.
+**Current state: buildable prototype harness implemented.** The free macOS runner successfully builds the app and UI test bundle. Xcode 26.5 segfaults (exit 139) immediately when asked to execute `xcodebuild test`, before reporting test discovery or launching a simulator. Therefore runtime tests are **not verified** and the Phase 0 gate remains **open**. The app packages an unchanged BPC filter-list snapshot and its English userscript plus required helper. It exercises them on a local fixture, not on publisher pages.
 
 ## Upstream inspection
 
@@ -13,11 +13,11 @@
 
 | Area | Finding |
 |---|---|
-| Navigation and page JavaScript | WKWebView supports both. The prototype provides URL load, reload/back/forward groundwork and a local fixture navigation. Simulator test pending. |
-| JavaScript injection | `WKUserScript` supports document-time injection and named `WKContentWorld`s. The prototype adds a test marker and runs the unmodified BPC English script plus helper in an isolated world, guarded to the fixture. Simulator test pending. |
+| Navigation and page JavaScript | WKWebView supports both. The prototype provides URL load and local fixture navigation. App compilation verified; simulator behavior not verified. |
+| JavaScript injection | `WKUserScript` supports document-time injection and named `WKContentWorld`s. The prototype adds a test marker and runs the unmodified BPC English script plus helper in an isolated world, guarded to the fixture. App and test bundle compile; runtime not verified. |
 | Userscripts | Plain DOM scripts can run. Script metadata matching, `GM.xmlHttpRequest`, grants, cross-origin policy, and storage need an adapter. The current shim only allows hosts listed by the upstream `@connect`; requests do not send page cookies. Other GM APIs and browser-extension APIs are unsupported. |
 | BPC execution | The upstream bundle can be loaded/evaluated in WKWebView's isolated world. The fixture intentionally is not a BPC publisher domain, so this proves runtime compatibility and parsing, not that any paywall fix works. More BPC APIs or page-world access may be required for specific fixes. |
-| Filters | WKContentRuleList consumes Apple's JSON format, not ABP syntax. The prototype translates only domain-scoped, plain cosmetic selector rules to `css-display-none`; it skips scriptlets, exceptions, styles, network rules, redirects, cookie rules, and unsupported syntax. It will report compile success and the skipped count. Full BPC filter semantics are not supported. Simulator test pending. |
+| Filters | WKContentRuleList consumes Apple's JSON format, not ABP syntax. The prototype translates only domain-scoped, plain cosmetic selector rules to `css-display-none`; it skips scriptlets, exceptions, styles, network rules, redirects, cookie rules, and unsupported syntax. Full BPC filter semantics are not supported. Runtime compile not verified. |
 | Cookies and sessions | A persistent `WKWebsiteDataStore` is used. The prototype recreates a WKWebView and checks a cookie in that same persistent store; a UI test also checks after app relaunch. Private mode will require a separate nonpersistent store. |
 | Reader extraction | A fixture-only DOM extraction reads title and article/main text. This is a feasibility demonstration, not a production Readability implementation. |
 | Upstream updates | Technically feasible by fetching pinned upstream files, verifying version/hash, and keeping last-known-good snapshots. iOS background refresh is opportunistic; update-on-launch/manual refresh is dependable. This prototype pins a snapshot and does not yet update it. |
@@ -28,8 +28,8 @@
 - Separate `Upstream/BPC-Filters` directory with original filter list, English userscript, required helper, MIT license, and source commit record.
 - Filter subset compiler feeding a `WKContentRuleList`; no hand-maintained publisher rules are added.
 - Isolated-world BPC userscript execution guarded to a local fixture and a constrained `GM.xmlHttpRequest` bridge.
-- Simulator UI tests for fixture navigation, JavaScript/BPC execution, BPC filter compilation, reader extraction, and cookie persistence/relaunch.
-- GitHub Actions macOS simulator workflow.
+- UI test source for fixture navigation, JavaScript/BPC execution, filter compilation, reader extraction, and cookie persistence/relaunch; the bundle compiles but Xcode's test execution currently crashes before running it.
+- GitHub Actions macOS workflow builds both the app and UI test bundle on pushes.
 
 ## Explicitly unsupported in this prototype
 
@@ -40,7 +40,7 @@
 
 ## Gate evidence needed
 
-The current public Actions run must pass all simulator tests. Then, on an authorized fixture/account, validate at least one BPC-supported site workflow and identify exactly which BPC metadata grants/APIs it uses. Until that is done, do not treat this harness as proof that BPC's site fixes work or proceed to the full browser.
+Resolve the Xcode 26.5 test-runner crash or run the UI tests on a working Xcode host. Then, on an authorized fixture/account, validate at least one BPC-supported site workflow and identify exactly which BPC metadata grants/APIs it uses. Until that is done, do not treat this harness as proof that BPC's site fixes work or proceed to the full browser.
 
 ## Sources and licenses
 
