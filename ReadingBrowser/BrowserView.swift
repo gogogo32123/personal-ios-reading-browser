@@ -16,7 +16,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     private var filterRulesInstalled = false
     private var fixtureHTML = ""
 
-    init() {
+    override init() {
         let store = WKWebsiteDataStore.default()
         websiteStore = store
         let contentController = WKUserContentController()
