@@ -15,6 +15,8 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     private var bpcScriptInstalled = false
     private var filterRulesInstalled = false
     private var fixtureHTML = ""
+    private let runtimeCheckMode = ProcessInfo.processInfo.arguments.contains("--phase0-self-check")
+    private var cookieCheckAttempted = false
 
     override init() {
         let store = WKWebsiteDataStore.default()
@@ -121,8 +123,10 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
                     self.controller.add(ruleList)
                     self.filterRulesInstalled = true
                     self.filterStatus = "PASS · compiled \(report.rules.count) BPC cosmetic rules · \(report.skipped) unsupported rules skipped"
+                    self.recordRuntimeCheck("filter_compilation", passed: true, details: "\(report.rules.count) rules compiled; \(report.skipped) unsupported lines skipped")
                 } else if let error {
                     self.filterStatus = "FAIL · BPC filter compile failed: \(error.localizedDescription)"
+                    self.recordRuntimeCheck("filter_compilation", passed: false, details: error.localizedDescription)
                 }
             }
         }
@@ -181,9 +185,37 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         isLoading = false
         if webView.url?.host == "fixture.com" {
+            if runtimeCheckMode {
+                recordRuntimeCheck("fixture_navigation", passed: true, details: webView.url?.absoluteString ?? "fixture.com")
+                webView.evaluateJavaScript("[document.documentElement.dataset.phase0Injected, document.documentElement.dataset.bpcPrototypeLoaded, document.querySelector('h1')?.innerText, document.querySelector('article')?.innerText]") { [weak self] value, error in
+                    guard let self else { return }
+                    let values = value as? [Any?]
+                    let injected = values?.first as? String == "yes"
+                    let bpcRan = values?.dropFirst().first as? String == "yes"
+                    let title = values?.dropFirst(2).first as? String ?? ""
+                    let articleText = values?.dropFirst(3).first as? String ?? ""
+                    self.recordRuntimeCheck("javascript_injection", passed: injected && error == nil, details: "WKUserScript marker=\(injected)")
+                    self.recordRuntimeCheck("bpc_userscript", passed: bpcRan && error == nil, details: "isolated-world marker=\(bpcRan)")
+                    self.recordRuntimeCheck("reader_extraction", passed: title == "Local reading fixture" && articleText.contains("sample text"), details: "title=\(title), characters=\(articleText.count)")
+                }
+            }
             webView.evaluateJavaScript("document.cookie.includes('phase0_session=persisted')") { [weak self] value, _ in
-                if (value as? Bool) == true { self?.status = "PASS · persistent cookie visible in recreated WKWebView" }
-                else { self?.checkJavaScriptMarkers() }
+                guard let self else { return }
+                if (value as? Bool) == true {
+                    self.status = "PASS · persistent cookie visible in recreated WKWebView"
+                    if self.runtimeCheckMode { self.recordRuntimeCheck("cookie_persistence", passed: true, details: "cookie visible after fixture navigation") }
+                } else if self.runtimeCheckMode && !self.cookieCheckAttempted {
+                    if ProcessInfo.processInfo.arguments.contains("--phase0-relaunch-check") {
+                        self.recordRuntimeCheck("cookie_relaunch", passed: false, details: "cookie missing after app relaunch")
+                    }
+                    self.cookieCheckAttempted = true
+                    self.runCookiePersistenceCheck()
+                } else {
+                    self.checkJavaScriptMarkers()
+                }
+                if self.runtimeCheckMode, ProcessInfo.processInfo.arguments.contains("--phase0-relaunch-check"), (value as? Bool) == true {
+                    self.recordRuntimeCheck("cookie_relaunch", passed: true, details: "cookie survived app termination and relaunch")
+                }
             }
         } else {
             status = "Loaded \(webView.url?.host ?? "page")"
@@ -193,6 +225,18 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         isLoading = false
         status = "Navigation failed · \(error.localizedDescription)"
+        if runtimeCheckMode { recordRuntimeCheck("fixture_navigation", passed: false, details: error.localizedDescription) }
+    }
+
+    private func recordRuntimeCheck(_ name: String, passed: Bool, details: String) {
+        guard runtimeCheckMode,
+              let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let reportURL = documents.appendingPathComponent("phase0-report.json")
+        var report = (try? Data(contentsOf: reportURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [String: Any]] } ?? [:]
+        report[name] = ["passed": passed, "details": details, "timestamp": ISO8601DateFormatter().string(from: Date())]
+        if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: reportURL, options: .atomic)
+        }
     }
 }
 

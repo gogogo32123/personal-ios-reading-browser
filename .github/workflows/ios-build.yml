@@ -26,6 +26,8 @@ jobs:
         run: >-
           xcodebuild -project ReadingBrowser.xcodeproj
           -target ReadingBrowser
+          -configuration Debug
+          -derivedDataPath "$RUNNER_TEMP/Phase0Derived"
           -sdk iphonesimulator
           -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO build
@@ -33,6 +35,38 @@ jobs:
         run: |
           xcodebuild -project ReadingBrowser.xcodeproj \
             -target ReadingBrowserUITests \
+            -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/Phase0Derived" \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Run Phase 0 app-level simulator checks
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          test -n "$DEVICE_ID"
+          xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          APP_PATH="$RUNNER_TEMP/Phase0Derived/Build/Products/Debug-iphonesimulator/ReadingBrowser.app"
+          test -d "$APP_PATH"
+          codesign --force --deep --sign - "$APP_PATH"
+          xcrun simctl install "$DEVICE_ID" "$APP_PATH"
+          xcrun simctl launch "$DEVICE_ID" dev.personal.readingbrowser --phase0-fixture --phase0-self-check
+          APP_DATA="$(xcrun simctl get_app_container "$DEVICE_ID" dev.personal.readingbrowser data)"
+          for attempt in $(seq 1 45); do
+            if [ -f "$APP_DATA/Documents/phase0-report.json" ]; then break; fi
+            sleep 2
+          done
+          test -f "$APP_DATA/Documents/phase0-report.json"
+          xcrun simctl terminate "$DEVICE_ID" dev.personal.readingbrowser
+          xcrun simctl launch "$DEVICE_ID" dev.personal.readingbrowser --phase0-fixture --phase0-self-check --phase0-relaunch-check
+          sleep 12
+          python3 - "$APP_DATA/Documents/phase0-report.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as report_file:
+              report = json.load(report_file)
+          required = ["fixture_navigation", "javascript_injection", "bpc_userscript", "filter_compilation", "reader_extraction", "cookie_persistence", "cookie_relaunch"]
+          failed = [name for name in required if not report.get(name, {}).get("passed")]
+          print(json.dumps(report, indent=2, sort_keys=True))
+          if failed:
+              raise SystemExit("Phase 0 runtime checks failed or missing: " + ", ".join(failed))
+          PY
