@@ -59,7 +59,19 @@ jobs:
           test -f "$APP_DATA/Documents/phase0-report.json"
           xcrun simctl terminate "$DEVICE_ID" dev.personal.readingbrowser
           xcrun simctl launch "$DEVICE_ID" dev.personal.readingbrowser --phase0-fixture --phase0-self-check --phase0-relaunch-check
-          sleep 12
+          for attempt in $(seq 1 45); do
+            if python3 - "$APP_DATA/Documents/phase0-report.json" <<'PY'
+          import json, sys
+          try:
+              with open(sys.argv[1], encoding="utf-8") as report_file:
+                  report = json.load(report_file)
+              raise SystemExit(0 if "cookie_relaunch" in report else 1)
+          except (OSError, json.JSONDecodeError):
+              raise SystemExit(1)
+          PY
+            then break; fi
+            sleep 2
+          done
           python3 - "$APP_DATA/Documents/phase0-report.json" <<'PY'
           import json, sys
           with open(sys.argv[1], encoding="utf-8") as report_file:
