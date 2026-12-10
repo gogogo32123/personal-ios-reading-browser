@@ -32,7 +32,8 @@ jobs:
       - name: Run Phase 0 simulator tests
         run: |
           xcodebuild -project ReadingBrowser.xcodeproj \
-            -target ReadingBrowserUITests \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build
+            -scheme ReadingBrowser \
+            -configuration Release \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO test
