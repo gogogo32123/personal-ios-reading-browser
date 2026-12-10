@@ -14,6 +14,10 @@ jobs:
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
+      - name: Select stable Xcode toolchain
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
+          xcodebuild -version
       - name: Build iOS simulator app
         run: >-
           xcodebuild -project ReadingBrowser.xcodeproj
