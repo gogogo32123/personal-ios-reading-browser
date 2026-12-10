@@ -15,7 +15,7 @@
 		A20000000000000000000005 /* Upstream */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Upstream; sourceTree = "<group>"; };
 		A20000000000000000000006 /* Phase0Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase0Tests.swift; sourceTree = "<group>"; };
 		A20000000000000000000007 /* ReadingBrowserUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ReadingBrowserUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		A30000000000000000000001 /* Sources */ = {isa = PBXGroup; children = (A10000000000000000000001, A10000000000000000000002,); name = Sources; path = ReadingBrowser; sourceTree = "<group>"; };
+		A30000000000000000000001 /* Sources */ = {isa = PBXGroup; children = (A20000000000000000000001, A20000000000000000000002,); name = Sources; path = ReadingBrowser; sourceTree = "<group>"; };
 		A30000000000000000000002 = {isa = PBXGroup; children = (A30000000000000000000001, A20000000000000000000003, A20000000000000000000005, A30000000000000000000003, A30000000000000000000004,); sourceTree = "<group>"; };
 		A30000000000000000000003 /* Products */ = {isa = PBXGroup; children = (A20000000000000000000004, A20000000000000000000007,); name = Products; sourceTree = "<group>"; };
 		A30000000000000000000004 /* ReadingBrowserUITests */ = {isa = PBXGroup; children = (A20000000000000000000006,); path = ReadingBrowserUITests; sourceTree = "<group>"; };
