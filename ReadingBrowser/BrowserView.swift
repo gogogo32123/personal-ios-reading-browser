@@ -5,6 +5,7 @@ import WebKit
 final class BrowserModel: ObservableObject, WKNavigationDelegate {
     @Published var address = "https://example.com"
     @Published var status = "Ready · persistent website store"
+    @Published var filterStatus = "BPC filter: compiling supported cosmetic subset"
     @Published var isLoading = false
     @Published private(set) var webView: WKWebView
 
@@ -106,7 +107,7 @@ final class BrowserModel: ObservableObject, WKNavigationDelegate {
         }
         let report = BPCFilterCompiler.compile(source: source)
         guard !report.rules.isEmpty else {
-            status = "BPC filter subset: 0 supported rules · \(report.skipped) skipped"
+            filterStatus = "BPC filter: 0 supported rules · \(report.skipped) skipped"
             return
         }
         WKContentRuleListStore.default().compileContentRuleList(
@@ -118,9 +119,9 @@ final class BrowserModel: ObservableObject, WKNavigationDelegate {
                 if let ruleList, !self.filterRulesInstalled {
                     self.controller.add(ruleList)
                     self.filterRulesInstalled = true
-                    self.status = "BPC filter compiled · \(report.rules.count) cosmetic rules · \(report.skipped) skipped"
+                    self.filterStatus = "PASS · compiled \(report.rules.count) BPC cosmetic rules · \(report.skipped) unsupported rules skipped"
                 } else if let error {
-                    self.status = "BPC filter compile failed: \(error.localizedDescription)"
+                    self.filterStatus = "FAIL · BPC filter compile failed: \(error.localizedDescription)"
                 }
             }
         }
@@ -240,6 +241,7 @@ struct BrowserView: View {
                 Button("Fixture + BPC") { model.loadFixture(includeBPC: true) }.accessibilityIdentifier("bpcButton")
                 Button("Cookie") { model.runCookiePersistenceCheck() }.accessibilityIdentifier("cookieButton")
                 Button("Reader") { model.extractReaderContent() }.accessibilityIdentifier("readerButton")
+                Button("JS Check") { model.checkJavaScriptMarkers() }.accessibilityIdentifier("jsCheckButton")
             }
             .font(.caption)
             .padding(.horizontal, 8)
@@ -251,6 +253,13 @@ struct BrowserView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .accessibilityIdentifier("statusLabel")
+
+            Text(model.filterStatus)
+                .font(.caption2)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .accessibilityIdentifier("filterStatusLabel")
 
             if model.isLoading { ProgressView().progressViewStyle(.linear) }
             WebViewContainer(webView: model.webView)
