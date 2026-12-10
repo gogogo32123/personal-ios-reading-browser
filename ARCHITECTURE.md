@@ -1,0 +1,34 @@
+# Prototype architecture
+
+This document describes the Phase 0 feasibility harness. It is deliberately smaller than the proposed browser architecture.
+
+```mermaid
+flowchart LR
+  UI[SwiftUI diagnostic shell] --> WV[WKWebView]
+  UI --> BM[BrowserModel]
+  BM --> JS[WKUserContentController]
+  BM --> CR[WKContentRuleListStore]
+  JS --> BA[BPC fixture adapter]
+  BA --> UP[Unmodified BPC userscript + helper]
+  CR --> FC[Conservative BPC cosmetic compiler]
+  FC --> FILTER[Unmodified BPC filter snapshot]
+  WV --> RM[Fixture reader extraction]
+```
+
+## Data boundaries
+
+- `ReadingBrowser/` contains app-owned Swift code.
+- `Upstream/BPC-Filters/` contains upstream files copied without edits, plus a source/version record and upstream license.
+- `outputs/FEASIBILITY.md` records compatibility findings, test evidence, and limitations.
+- The BPC script is enabled only on the synthetic `fixture.com` page in this spike. No publisher page is used by automated tests.
+
+## Runtime pieces
+
+- **BrowserModel** owns a persistent `WKWebsiteDataStore`, the web view, fixture navigation, and diagnostic statuses.
+- **BPC fixture adapter** loads the original English script and its `@require` helper. A named `WKContentWorld` isolates globals. The `GM.xmlHttpRequest` shim permits only upstream `@connect` hosts and omits page cookies.
+- **BPC filter compiler** translates only static `domain##selector` cosmetics into WebKit `css-display-none` rules. All other BPC syntax is counted as skipped. Compile errors remain visible in the diagnostic status.
+- **Reader extraction** runs a small DOM query on the local fixture. It does not fetch or save article text.
+
+## Next architecture after the feasibility gate
+
+If the prototype gate passes, split the current spike code into `ContentBlockerManager`, `UserscriptManager`, `BPCAdapter`, `FilterListManager`, `ReaderModeManager`, and `SiteConfigurationManager`. Preserve upstream snapshots separately, validate versions and checksums, and keep adapter API coverage explicit. Add the remaining browser features only after concrete BPC script requirements and license obligations are understood.

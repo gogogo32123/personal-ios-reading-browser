@@ -1,51 +1,51 @@
-# Personal iOS reading browser — Phase 0 feasibility
+# Phase 0 — WKWebView and BPC feasibility
 
-**Status: feasibility gate not passed in this environment.** The published material supports a promising design, but the requested runtime proof cannot be performed here: this workspace runs Linux, has neither Swift nor Xcode, and outbound Git access failed (`Could not resolve host: github.com`). No full browser implementation is started.
+**Current state: prototype harness implemented; hosted simulator results are pending.** The app now packages an unchanged BPC filter-list snapshot and its English userscript plus required helper. It exercises them on a local fixture, not on publisher pages. The Phase 0 gate remains **not passed** until the CI simulator tests finish and representative BPC behavior beyond script parsing/evaluation is demonstrated.
 
-## Findings
+## Upstream inspection
 
-### Upstream material
+- `bypass-paywalls-chrome-clean` documents the browser extension and points iOS users to a filter-list and a userscript manager. The cloned repository contains its install documentation, changelog, and MIT license; the installable source archive is distributed separately. It is not a WKWebView library.
+- `bypass-paywalls-clean-filters` contains an Adblock Plus style static list and language-specific userscripts. The current snapshot is filter version **4.5.0.1** and English script version **4.5.1.0**. Its README says many sites need both a filter and a script, support on iOS is narrower, and scriptlet support varies by iOS blocker.
+- The English userscript declares `GM.xmlHttpRequest`, multiple `@connect` hosts, and an `@require` for `bpc_func.js`. Its functions include publisher-specific DOM changes and external requests. The harness combines the two upstream JS files without editing them, provides a restricted `GM.xmlHttpRequest` shim, and guards execution to `fixture.com`. It does not claim that publisher-specific fixes work in WKWebView.
+- wBlock is a native Safari extension product, not an embeddable browser engine. Its userscript injector implements Greasemonkey APIs, scriptlet support, isolated/page execution, policy checks, and native messaging. The app does not copy wBlock source. Its repository is GPL-3.0; reuse of its implementation in a distributed app would require a separate license review.
 
-- **BPC filters** are a static Adblock Plus/uBlock-style filter list. Its upstream README says many sites also require a userscript, warns that support is lower on iOS, and calls out possible login breakage caused by cookie removal or blocking paywall scripts. It also notes iOS may lack scriptlet support. These are not equivalent to a complete paywall engine.
-- **BPC userscripts** are JavaScript userscripts, organized by language. The upstream README lists wBlock as an iOS userscript host. This establishes that BPC script content can run in a compatible host, not that it runs unchanged in a plain `WKWebView`.
-- **wBlock** is a native Safari content-blocker/userscript product, not a WKWebView library. Its project describes a custom Rust filter engine, Safari content blocker extensions, and a separate Greasemonkey-compatible extension supporting `GM_*`/`GM.*`, scriptlets and userscripts. Its catalog includes Bypass Paywalls Clean. Reusing the app's extension architecture inside another app would require a compatible embedding/API boundary; none has been demonstrated here.
+## WKWebView compatibility
 
-### WKWebView compatibility assessment
-
-| Capability | Assessment |
+| Area | Finding |
 |---|---|
-| Normal navigation and page JavaScript | Supported by WKWebView in principle. |
-| Inject JavaScript | Supported through `WKUserScript` at document start/end and `WKContentWorld`; test ordering and frame behavior on device. |
-| Userscripts | Feasible for scripts that are plain JS and need only DOM/page APIs. A manager must parse metadata, match URL patterns, inject at the requested run phase, and handle frames. |
-| Extension APIs | Require adaptation or are unsupported without replacements: `GM_*` storage/menu/style APIs, `GM_xmlhttpRequest`, grants and connect permissions, cross-origin requests, browser tabs/runtime APIs, persistent background execution, and privileged network access. WKWebView does not expose a WebExtension runtime. |
-| Static filters | WKContentRuleList accepts Apple's JSON rule format, not ABP/uBO syntax. A compiler/converter is needed. Rules using cosmetic selectors, scriptlets, redirects, header/cookie operations, or unsupported conditions cannot be represented directly. Compiling a subset is feasible; full semantic parity is unproven. |
-| Cookie/session persistence | A persistent `WKWebsiteDataStore` supports cookies and website data across launches; private mode should use a nonpersistent store. BPC filters/scripts may alter login behavior, so compatibility requires explicit authorized-account tests. |
-| Reader extraction | A DOM-based readability extractor is feasible, but not verified in this spike. |
-| Automatic upstream updates | Feasible by polling upstream version/commit metadata and downloading pinned files, with checksum/version storage and rollback. iOS background execution is opportunistic, not guaranteed; update-on-launch/manual refresh is reliable. |
-| Bloomberg regression | Cannot be established without a device/simulator and authorized test content/account. |
+| Navigation and page JavaScript | WKWebView supports both. The prototype provides URL load, reload/back/forward groundwork and a local fixture navigation. Simulator test pending. |
+| JavaScript injection | `WKUserScript` supports document-time injection and named `WKContentWorld`s. The prototype adds a test marker and runs the unmodified BPC English script plus helper in an isolated world, guarded to the fixture. Simulator test pending. |
+| Userscripts | Plain DOM scripts can run. Script metadata matching, `GM.xmlHttpRequest`, grants, cross-origin policy, and storage need an adapter. The current shim only allows hosts listed by the upstream `@connect`; requests do not send page cookies. Other GM APIs and browser-extension APIs are unsupported. |
+| BPC execution | The upstream bundle can be loaded/evaluated in WKWebView's isolated world. The fixture intentionally is not a BPC publisher domain, so this proves runtime compatibility and parsing, not that any paywall fix works. More BPC APIs or page-world access may be required for specific fixes. |
+| Filters | WKContentRuleList consumes Apple's JSON format, not ABP syntax. The prototype translates only domain-scoped, plain cosmetic selector rules to `css-display-none`; it skips scriptlets, exceptions, styles, network rules, redirects, cookie rules, and unsupported syntax. It will report compile success and the skipped count. Full BPC filter semantics are not supported. Simulator test pending. |
+| Cookies and sessions | A persistent `WKWebsiteDataStore` is used. The prototype recreates a WKWebView and checks a cookie in that same persistent store; a UI test also checks after app relaunch. Private mode will require a separate nonpersistent store. |
+| Reader extraction | A fixture-only DOM extraction reads title and article/main text. This is a feasibility demonstration, not a production Readability implementation. |
+| Upstream updates | Technically feasible by fetching pinned upstream files, verifying version/hash, and keeping last-known-good snapshots. iOS background refresh is opportunistic; update-on-launch/manual refresh is dependable. This prototype pins a snapshot and does not yet update it. |
 
-### Dependencies and licensing
+## Implemented prototype
 
-- wBlock repository declares GPL-3.0. Copying/reusing its code in a distributed app triggers GPL obligations; linking to or independently implementing a documented compatibility layer is different from copying code. Review the repository's complete license and bundled component notices before distribution.
-- BPC source and filter repositories need direct inspection of their current `LICENSE`/headers before copying or redistributing any file. The GitFlic project page was reachable, but the source repository page was not. Do not assume filter-list permission also covers userscript redistribution.
-- Any bundled scripts and filter lists need an inventory of per-file attribution and licenses. Personal local use and App Store distribution can have different obligations.
+- SwiftUI app with a WKWebView, address field, fixture page, loading state, and a compact diagnostic toolbar.
+- Separate `Upstream/BPC-Filters` directory with original filter list, English userscript, required helper, MIT license, and source commit record.
+- Filter subset compiler feeding a `WKContentRuleList`; no hand-maintained publisher rules are added.
+- Isolated-world BPC userscript execution guarded to a local fixture and a constrained `GM.xmlHttpRequest` bridge.
+- Simulator UI tests for fixture navigation, JavaScript/BPC execution, BPC filter compilation, reader extraction, and cookie persistence/relaunch.
+- GitHub Actions macOS simulator workflow.
 
-## Proposed architecture if the gate is later resumed
+## Explicitly unsupported in this prototype
 
-1. Keep upstream BPC scripts and filter snapshots isolated and unmodified, recording source URL, commit/version, retrieval time, and hashes.
-2. `UserscriptManager` handles metadata, URL matching, run phase, and an explicit compatibility report. `BPCAdapter` supplies only the APIs demonstrably needed by chosen BPC scripts; unsupported grants fail closed and are surfaced to the user.
-3. `FilterListManager` fetches/pins upstream lists. A separately tested converter emits supported `WKContentRuleList` rules and reports skipped rules. Preserve source rules; never silently claim full parity.
-4. `ContentBlockerManager` compiles/caches rules and swaps rule lists. `SiteConfigurationManager` owns domain toggles and exclusions. `ReaderModeManager` is independent of BPC.
-5. Persistent and private `WKWebsiteDataStore` instances are separate. No proxy, backend, telemetry, credential collection, or article-content redistribution.
+- BPC Chrome extension APIs, its popup/options/update subsystem, host permission UI, full `GM_*` surface, scriptlets, page-world `unsafeWindow`, archive/publisher-specific outcomes, and broad cross-origin request parity.
+- Full ABP/uBlock filter compilation; only a conservative cosmetic subset is translated.
+- Automatic upstream update/rollback, per-domain settings/exclusions UI, private browsing, tabs, bookmarks, downloads, reader styling, and Bloomberg validation.
+- Subscription login or paywall access outcomes. The fixture contains synthetic text only; no credentials or protected article content are used.
 
-## Required proof before Phase 1
+## Gate evidence needed
 
-This environment did not produce the requested working prototype or runtime tests. On macOS with Xcode, create a tiny SwiftUI host that loads a local fixture and a normal HTTPS page; inject a test userscript; compile/load one simple static filter; run one unmodified BPC script and record its metadata grants/errors; verify persistent versus nonpersistent cookies; and extract a fixture article. Then inspect exact BPC source files and licenses. Only after representative BPC scripts execute and the filter subset is measured should the Phase 0 gate be reconsidered.
+The current public Actions run must pass all simulator tests. Then, on an authorized fixture/account, validate at least one BPC-supported site workflow and identify exactly which BPC metadata grants/APIs it uses. Until that is done, do not treat this harness as proof that BPC's site fixes work or proceed to the full browser.
 
-## Source links
+## Sources and licenses
 
-- [wBlock repository and README](https://github.com/0xCUB3/wBlock)
-- [BPC filters project and README](https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean-filters)
-- [BPC userscripts repository](https://gitflic.ru/project/magnolia1234/bypass-paywalls-chrome-clean)
-- [Apple WKContentRuleList documentation](https://developer.apple.com/documentation/webkit/wkcontentrulelist)
-- [Apple WKUserContentController documentation](https://developer.apple.com/documentation/webkit/wkusercontentcontroller)
+- [BPC Chrome repository](https://gitflic.ru/project/magnolia1234/bypass-paywalls-chrome-clean) — MIT notice in repository.
+- [BPC clean filters](https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean-filters) — MIT; copied files retain upstream license notice.
+- [wBlock](https://github.com/0xCUB3/wBlock) — GPL-3.0; inspected only.
+- [Apple `WKContentRuleList`](https://developer.apple.com/documentation/webkit/wkcontentrulelist)
+- [Apple `WKUserContentController`](https://developer.apple.com/documentation/webkit/wkusercontentcontroller)
