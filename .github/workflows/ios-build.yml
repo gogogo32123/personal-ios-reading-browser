@@ -36,4 +36,10 @@ jobs:
           xcodebuild -project ReadingBrowser.xcodeproj \
             -scheme ReadingBrowser \
             -destination "platform=iOS Simulator,id=$DEVICE_ID" \
-            CODE_SIGNING_ALLOWED=NO test
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO build-for-testing
+          xcodebuild -project ReadingBrowser.xcodeproj \
+            -scheme ReadingBrowser \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO test-without-building
