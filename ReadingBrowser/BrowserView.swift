@@ -34,6 +34,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     private var filterRulesInstalled = false
     private var fixtureHTML = ""
     private let runtimeCheckMode = ProcessInfo.processInfo.arguments.contains("--phase0-self-check")
+    var showsDiagnostics: Bool { ProcessInfo.processInfo.arguments.contains("--phase0-fixture") }
     private var cookieCheckAttempted = false
     private static let bookmarksKey = "personal-reading-browser.bookmarks"
 
@@ -437,15 +438,17 @@ struct BrowserView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
 
-            HStack(spacing: 10) {
-                Button("Fixture") { model.loadFixture() }.accessibilityIdentifier("fixtureButton")
-                Button("Fixture + BPC") { model.loadFixture(includeBPC: true) }.accessibilityIdentifier("bpcButton")
-                Button("Cookie") { model.runCookiePersistenceCheck() }.accessibilityIdentifier("cookieButton")
-                Button("JS Check") { model.checkJavaScriptMarkers() }.accessibilityIdentifier("jsCheckButton")
+            if model.showsDiagnostics {
+                HStack(spacing: 10) {
+                    Button("Fixture") { model.loadFixture() }.accessibilityIdentifier("fixtureButton")
+                    Button("Fixture + BPC") { model.loadFixture(includeBPC: true) }.accessibilityIdentifier("bpcButton")
+                    Button("Cookie") { model.runCookiePersistenceCheck() }.accessibilityIdentifier("cookieButton")
+                    Button("JS Check") { model.checkJavaScriptMarkers() }.accessibilityIdentifier("jsCheckButton")
+                }
+                .font(.caption)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
             }
-            .font(.caption)
-            .padding(.horizontal, 8)
-            .padding(.bottom, 8)
 
             Text(model.status)
                 .font(.caption2)
