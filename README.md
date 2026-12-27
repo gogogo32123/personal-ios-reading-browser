@@ -1,6 +1,6 @@
 # Personal Reading Browser
 
-An incremental native SwiftUI and WKWebView project. The Phase 0 prototype bundles upstream BPC filters and an English userscript, compiles a conservative static cosmetic-filter subset, and runs fixture-backed checks for userscript execution, reader extraction, and cookie persistence on GitHub's free iOS simulator runner. The app can also open extracted page text in a native reader sheet with adjustable text size. This verifies integration primitives only; publisher-specific BPC fixes are not validated. The XCTest runner crashed in the earlier Xcode 26.5 baseline, so CI runs equivalent app-level checks using `simctl`.
+An incremental native SwiftUI and WKWebView project. The Phase 0 prototype bundles upstream BPC filters and an English userscript, compiles a conservative static cosmetic-filter subset, and runs fixture-backed checks for userscript execution, reader extraction, and cookie persistence on GitHub's free iOS simulator runner. The app includes back, forward, reload/stop controls and can open extracted page text in a native reader sheet with adjustable text size. This verifies integration primitives only; publisher-specific BPC fixes are not validated. The XCTest runner crashed in the earlier Xcode 26.5 baseline, so CI runs equivalent app-level checks using `simctl`.
 
 ## Build
 

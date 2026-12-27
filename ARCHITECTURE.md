@@ -24,7 +24,7 @@ flowchart LR
 
 ## Runtime pieces
 
-- **BrowserModel** owns a persistent `WKWebsiteDataStore`, the web view, fixture navigation, and diagnostic statuses.
+- **BrowserModel** owns a persistent `WKWebsiteDataStore`, the web view, back/forward/reload state, fixture navigation, and diagnostic statuses.
 - **BPC fixture adapter** loads the original English script and its `@require` helper. A named `WKContentWorld` isolates globals. The `GM.xmlHttpRequest` shim permits only upstream `@connect` hosts and omits page cookies.
 - **BPC filter compiler** translates only static `domain##selector` cosmetics into WebKit `css-display-none` rules. All other BPC syntax is counted as skipped. Compile errors remain visible in the diagnostic status.
 - **Reader mode** extracts a page title and text with a DOM query, then presents it in a native reader sheet with adjustable type. Extracted content stays in memory; the app does not fetch or save article text.

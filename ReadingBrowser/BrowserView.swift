@@ -14,6 +14,8 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var status = "Ready · persistent website store"
     @Published var filterStatus = "BPC filter: compiling supported cosmetic subset"
     @Published var isLoading = false
+    @Published var canGoBack = false
+    @Published var canGoForward = false
     @Published var readerArticle: ReaderArticle?
     @Published private(set) var webView: WKWebView
 
@@ -50,6 +52,26 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
         configuration.websiteDataStore = store
         configuration.userContentController = controller
         return configuration
+    }
+
+    func goBack() {
+        guard webView.canGoBack else { return }
+        webView.goBack()
+    }
+
+    func goForward() {
+        guard webView.canGoForward else { return }
+        webView.goForward()
+    }
+
+    func reloadOrStop() {
+        if isLoading { webView.stopLoading() }
+        else { webView.reload() }
+    }
+
+    private func updateNavigationState() {
+        canGoBack = webView.canGoBack
+        canGoForward = webView.canGoForward
     }
 
     func loadAddress() {
@@ -193,10 +215,13 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         isLoading = true
+        updateNavigationState()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         isLoading = false
+        updateNavigationState()
+        if let currentURL = webView.url?.absoluteString { address = currentURL }
         if webView.url?.host == "fixture.com" {
             if runtimeCheckMode {
                 recordRuntimeCheck("fixture_navigation", passed: true, details: webView.url?.absoluteString ?? "fixture.com")
@@ -235,8 +260,16 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
         }
     }
 
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        isLoading = false
+        updateNavigationState()
+        status = "Navigation failed · \(error.localizedDescription)"
+        if runtimeCheckMode { recordRuntimeCheck("fixture_navigation", passed: false, details: error.localizedDescription) }
+    }
+
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         isLoading = false
+        updateNavigationState()
         status = "Navigation failed · \(error.localizedDescription)"
         if runtimeCheckMode { recordRuntimeCheck("fixture_navigation", passed: false, details: error.localizedDescription) }
     }
@@ -298,11 +331,32 @@ struct BrowserView: View {
             }
             .padding(10)
 
+            HStack(spacing: 18) {
+                Button(action: model.goBack) { Image(systemName: "chevron.backward") }
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("backButton")
+                    .disabled(!model.canGoBack)
+                Button(action: model.goForward) { Image(systemName: "chevron.forward") }
+                    .accessibilityLabel("Forward")
+                    .accessibilityIdentifier("forwardButton")
+                    .disabled(!model.canGoForward)
+                Button(action: model.reloadOrStop) {
+                    Image(systemName: model.isLoading ? "xmark" : "arrow.clockwise")
+                }
+                .accessibilityLabel(model.isLoading ? "Stop loading" : "Reload page")
+                .accessibilityIdentifier("reloadButton")
+                Button("Reader", action: model.extractReaderContent)
+                    .accessibilityIdentifier("readerButton")
+                Spacer(minLength: 0)
+            }
+            .font(.caption)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+
             HStack(spacing: 10) {
                 Button("Fixture") { model.loadFixture() }.accessibilityIdentifier("fixtureButton")
                 Button("Fixture + BPC") { model.loadFixture(includeBPC: true) }.accessibilityIdentifier("bpcButton")
                 Button("Cookie") { model.runCookiePersistenceCheck() }.accessibilityIdentifier("cookieButton")
-                Button("Reader") { model.extractReaderContent() }.accessibilityIdentifier("readerButton")
                 Button("JS Check") { model.checkJavaScriptMarkers() }.accessibilityIdentifier("jsCheckButton")
             }
             .font(.caption)
