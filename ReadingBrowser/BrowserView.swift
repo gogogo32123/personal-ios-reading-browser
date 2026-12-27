@@ -124,7 +124,28 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     func loadAddress() {
         let value = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
-        let candidate = value.contains("://") ? value : "https://" + value
+
+        let candidate: String
+        if value.contains("://") {
+            guard let scheme = URLComponents(string: value)?.scheme?.lowercased(),
+                  ["http", "https"].contains(scheme) else {
+                status = "Only HTTP and HTTPS addresses are supported"
+                return
+            }
+            candidate = value
+        } else if !value.contains(where: { $0.isWhitespace }) &&
+                    (value.contains(".") || value.lowercased() == "localhost" || value.lowercased().hasPrefix("localhost:")) {
+            candidate = "https://" + value
+        } else {
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = "duckduckgo.com"
+            components.path = "/"
+            components.queryItems = [URLQueryItem(name: "q", value: value)]
+            guard let searchURL = components.url else { status = "Invalid search"; return }
+            candidate = searchURL.absoluteString
+        }
+
         guard let url = URL(string: candidate) else { status = "Invalid address"; return }
         webView.load(URLRequest(url: url))
     }
