@@ -1,12 +1,20 @@
 import SwiftUI
 import WebKit
 
+struct ReaderArticle: Identifiable {
+    let id = UUID()
+    let title: String
+    let text: String
+    let source: String
+}
+
 @MainActor
 final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var address = "https://example.com"
     @Published var status = "Ready · persistent website store"
     @Published var filterStatus = "BPC filter: compiling supported cosmetic subset"
     @Published var isLoading = false
+    @Published var readerArticle: ReaderArticle?
     @Published private(set) var webView: WKWebView
 
     private let websiteStore: WKWebsiteDataStore
@@ -160,6 +168,11 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
             if let value = value as? String, let data = value.data(using: .utf8),
                let article = try? JSONSerialization.jsonObject(with: data) as? [String: String],
                let title = article["title"], let text = article["text"], !text.isEmpty {
+                self.readerArticle = ReaderArticle(
+                    title: title,
+                    text: text,
+                    source: self.webView.url?.host ?? ""
+                )
                 self.status = "PASS · reader extracted ‘\(title)’ (\(text.count) characters)"
             } else {
                 self.status = "Reader extraction failed · \(error?.localizedDescription ?? "no article text")"
@@ -316,6 +329,56 @@ struct BrowserView: View {
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("--phase0-fixture") { model.loadFixture(includeBPC: true) }
         }
+        .sheet(item: $model.readerArticle) { article in
+            ReaderSheet(article: article)
+        }
+    }
+}
+
+private struct ReaderSheet: View {
+    let article: ReaderArticle
+    @Environment(\.dismiss) private var dismiss
+    @State private var fontSize: CGFloat = 18
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(article.title)
+                        .font(.largeTitle.bold())
+                        .accessibilityIdentifier("readerTitle")
+                    if !article.source.isEmpty {
+                        Text(article.source)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 20) {
+                        Button("A−") { fontSize = max(14, fontSize - 1) }
+                            .accessibilityLabel("Decrease reader text size")
+                        Button("A+") { fontSize = min(30, fontSize + 1) }
+                            .accessibilityLabel("Increase reader text size")
+                    }
+                    .buttonStyle(.bordered)
+                    Text(article.text)
+                        .font(.system(size: fontSize, design: .serif))
+                        .lineSpacing(6)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("readerBody")
+                }
+                .frame(maxWidth: 700, alignment: .leading)
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .navigationTitle("Reader")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("readerDoneButton")
+                }
+            }
+        }
+        .presentationDragIndicator(.visible)
     }
 }
 
