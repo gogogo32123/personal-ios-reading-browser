@@ -24,7 +24,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var canGoForward = false
     @Published var readerArticle: ReaderArticle?
     @Published var isBookmarksPresented = false
-    @Published private(set) var bookmarks = BrowserModel.loadBookmarks()
+    @Published private(set) var bookmarks: [BrowserBookmark] = []
     @Published private(set) var webView: WKWebView
 
     private let websiteStore: WKWebsiteDataStore
@@ -55,6 +55,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
         ))
         webView = WKWebView(frame: .zero, configuration: Self.configuration(store: store, controller: contentController))
         super.init()
+        bookmarks = Self.loadBookmarks()
         webView.navigationDelegate = self
         if !ProcessInfo.processInfo.arguments.contains("--phase0-fixture") {
             loadAddress()
