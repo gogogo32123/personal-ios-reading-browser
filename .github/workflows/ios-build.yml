@@ -121,7 +121,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download simulator preview package
+      - name: Download unsigned iPhone IPA
         uses: actions/download-artifact@v4
         with:
           name: ReadingBrowser-iOS-Unsigned-IPA

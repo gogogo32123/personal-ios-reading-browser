@@ -8,6 +8,12 @@ struct ReaderArticle: Identifiable {
     let source: String
 }
 
+struct BrowserBookmark: Codable, Identifiable, Equatable {
+    let url: String
+    let title: String
+    var id: String { url }
+}
+
 @MainActor
 final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var address = "https://example.com"
@@ -17,6 +23,8 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var canGoBack = false
     @Published var canGoForward = false
     @Published var readerArticle: ReaderArticle?
+    @Published var isBookmarksPresented = false
+    @Published private(set) var bookmarks = BrowserModel.loadBookmarks()
     @Published private(set) var webView: WKWebView
 
     private let websiteStore: WKWebsiteDataStore
@@ -27,6 +35,13 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     private var fixtureHTML = ""
     private let runtimeCheckMode = ProcessInfo.processInfo.arguments.contains("--phase0-self-check")
     private var cookieCheckAttempted = false
+    private static let bookmarksKey = "personal-reading-browser.bookmarks"
+
+    private static func loadBookmarks() -> [BrowserBookmark] {
+        guard let data = UserDefaults.standard.data(forKey: bookmarksKey),
+              let bookmarks = try? JSONDecoder().decode([BrowserBookmark].self, from: data) else { return [] }
+        return bookmarks
+    }
 
     override init() {
         let store = WKWebsiteDataStore.default()
@@ -72,6 +87,38 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate {
     private func updateNavigationState() {
         canGoBack = webView.canGoBack
         canGoForward = webView.canGoForward
+    }
+
+    var isCurrentPageBookmarked: Bool {
+        guard let currentURL = webView.url?.absoluteString else { return false }
+        return bookmarks.contains { $0.url == currentURL }
+    }
+
+    func toggleCurrentBookmark() {
+        guard let currentURL = webView.url?.absoluteString else { return }
+        if let index = bookmarks.firstIndex(where: { $0.url == currentURL }) {
+            bookmarks.remove(at: index)
+        } else {
+            let pageTitle = webView.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            bookmarks.insert(BrowserBookmark(url: currentURL, title: pageTitle.isEmpty ? currentURL : pageTitle), at: 0)
+        }
+        saveBookmarks()
+    }
+
+    func removeBookmark(_ bookmark: BrowserBookmark) {
+        bookmarks.removeAll { $0.id == bookmark.id }
+        saveBookmarks()
+    }
+
+    func openBookmark(_ bookmark: BrowserBookmark) {
+        guard let url = URL(string: bookmark.url) else { return }
+        address = url.absoluteString
+        webView.load(URLRequest(url: url))
+    }
+
+    private func saveBookmarks() {
+        guard let data = try? JSONEncoder().encode(bookmarks) else { return }
+        UserDefaults.standard.set(data, forKey: Self.bookmarksKey)
     }
 
     func loadAddress() {
@@ -347,6 +394,21 @@ struct BrowserView: View {
                 .accessibilityIdentifier("reloadButton")
                 Button("Reader", action: model.extractReaderContent)
                     .accessibilityIdentifier("readerButton")
+                Button {
+                    model.isBookmarksPresented = true
+                } label: {
+                    Image(systemName: "book")
+                }
+                .accessibilityLabel("Bookmarks")
+                .accessibilityIdentifier("bookmarksButton")
+                .sheet(isPresented: $model.isBookmarksPresented) {
+                    BookmarksSheet(model: model)
+                }
+                Button(action: model.toggleCurrentBookmark) {
+                    Image(systemName: model.isCurrentPageBookmarked ? "bookmark.fill" : "bookmark")
+                }
+                .accessibilityLabel(model.isCurrentPageBookmarked ? "Remove bookmark" : "Bookmark page")
+                .accessibilityIdentifier("bookmarkPageButton")
                 Spacer(minLength: 0)
             }
             .font(.caption)
@@ -432,6 +494,59 @@ private struct ReaderSheet: View {
                 }
             }
         }
+        .presentationDragIndicator(.visible)
+    }
+}
+
+private struct BookmarksSheet: View {
+    @ObservedObject var model: BrowserModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if model.bookmarks.isEmpty {
+                    ContentUnavailableView(
+                        "No Bookmarks",
+                        systemImage: "book",
+                        description: Text("Save a page with the bookmark button to find it here.")
+                    )
+                } else {
+                    List {
+                        ForEach(model.bookmarks) { bookmark in
+                            Button {
+                                model.openBookmark(bookmark)
+                                dismiss()
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(bookmark.title).font(.headline).lineLimit(2)
+                                    Text(bookmark.url).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("bookmarkRow-\(bookmark.id)")
+                            .swipeActions {
+                                Button(role: .destructive) {
+                                    model.removeBookmark(bookmark)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Bookmarks")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 }
